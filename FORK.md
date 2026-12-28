@@ -10,6 +10,7 @@ curl -fsSL https://raw.githubusercontent.com/ArturCousseau/btop/main/install.sh 
 
 - Installs the latest release to `~/.local`, without root. Run it again to update. For another location use `| PREFIX=/some/path sh`.
 - Linux needs glibc 2.36 or newer (Debian 12, Ubuntu 24.04).
+- macOS needs version 14 or newer and Apple Silicon.
 - Other systems have to compile it: `make && sudo make install`.
 
 ## Differences

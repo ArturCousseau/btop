@@ -45,30 +45,29 @@ jobs:
 
   macos:
     name: macOS arm64
-    runs-on: macos-26
+    #? Cross compiled, the arm64 runners are often not available
+    runs-on: macos-15-intel
     env:
-      STATIC: "true"
+      MACOSX_DEPLOYMENT_TARGET: "14.0"
+      CXX: clang++ -arch arm64
+      PLATFORM: macos
+      ARCH: arm64
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Install gcc
-        run: |
-          brew update --quiet
-          brew install --force --overwrite --quiet gcc@16
-
       - name: Build
         run: |
-          export CXX="$(brew --prefix gcc@16)/bin/g++-16"
+          clang++ --version
           make
 
       - name: Check
         run: |
+          file bin/btop
           otool -L bin/btop
-          otool -l bin/btop | grep -A3 LC_BUILD_VERSION
-          bin/btop --version
+          codesign -dv bin/btop
 
       - name: Create archive
         run: |
