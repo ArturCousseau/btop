@@ -63,6 +63,7 @@ tab-size = 4
 #include "btop_cli.hpp"
 #include "btop_config.hpp"
 #include "btop_draw.hpp"
+#include "btop_fork.hpp"
 #include "btop_input.hpp"
 #include "btop_log.hpp"
 #include "btop_menu.hpp"
@@ -630,6 +631,7 @@ namespace Runner {
 
 						//? Start collect
 						auto proc = Proc::collect(conf.no_update);
+						Fork::group_processes(proc);
 
 						if (Global::debug) debug_timer("proc", draw_begin);
 

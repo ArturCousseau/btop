@@ -30,6 +30,7 @@ tab-size = 4
 #include "btop_input.hpp"
 #include "btop_tools.hpp"
 #include "btop_config.hpp"
+#include "btop_fork.hpp"
 #include "btop_shared.hpp"
 #include "btop_menu.hpp"
 #include "btop_draw.hpp"
@@ -323,32 +324,36 @@ namespace Input {
 						return;
 				}
 				else if (key == "left" or (vim_keys and key == "h")) {
-					int cur_i = v_index(Proc::sort_vector, Config::getS("proc_sorting"));
+					int cur_i = v_index(Fork::sort_options(), Fork::sorting());
 					if (--cur_i < 0)
-						cur_i = Proc::sort_vector.size() - 1;
-					Config::set("proc_sorting", Proc::sort_vector.at(cur_i));
+						cur_i = Fork::sort_options().size() - 1;
+					Config::set("proc_sorting", Fork::sort_options().at(cur_i));
 					Config::set("update_following", true);
-					if (Config::getB("proc_tree")) no_update = false;
+					if (Fork::tree_view()) no_update = false;
 				}
 				else if (key == "right" or (vim_keys and key == "l")) {
-					int cur_i = v_index(Proc::sort_vector, Config::getS("proc_sorting"));
-					if (std::cmp_greater(++cur_i, Proc::sort_vector.size() - 1))
+					int cur_i = v_index(Fork::sort_options(), Fork::sorting());
+					if (std::cmp_greater(++cur_i, Fork::sort_options().size() - 1))
 						cur_i = 0;
-					Config::set("proc_sorting", Proc::sort_vector.at(cur_i));
+					Config::set("proc_sorting", Fork::sort_options().at(cur_i));
 					Config::set("update_following", true);
-					if (Config::getB("proc_tree")) no_update = false;
+					if (Fork::tree_view()) no_update = false;
 				}
 				else if (is_in(key, "f", "/")) {
 					Config::flip("proc_filtering");
 					Proc::filter = Draw::TextEdit{Config::getS("proc_filter")};
 					old_filter = Proc::filter.text;
 				}
+				else if (Fork::toggle_view(key)) {
+					no_update = false;
+					Config::set("update_following", true);
+				}
 				else if (key == "e") {
 					Config::flip("proc_tree");
 					no_update = false;
 					Config::set("update_following", true);
 				}
-				else if (key == "E" and Config::getB("proc_tree")) {
+				else if (key == "E" and Fork::tree_view()) {
 					atomic_wait(Runner::active);
 					Proc::collapse_all = 1;
 					no_update = false;
@@ -402,7 +407,7 @@ namespace Input {
 								const auto& current_selection = Config::getI("proc_selected");
 								if (current_selection == line - y - 1) {
 									redraw = true;
-									if (Config::getB("proc_tree")) {
+									if (Fork::tree_view()) {
 										const int x_pos = col - Proc::x;
 										const int offset = Config::getI("selected_depth") * 3;
 										if (x_pos > offset and x_pos < 4 + offset) {
@@ -488,7 +493,7 @@ namespace Input {
 					}
 					Config::set("update_following", true);
 				}
-				else if (is_in(key, "+", "-", "space", "C", "=") and Config::getB("proc_tree")) {
+				else if (is_in(key, "+", "-", "space", "C", "=") and Fork::tree_view()) {
 					const bool is_following_detailed = Config::getB("follow_process") and Config::getI("followed_pid") == Config::getI("detailed_pid");
 					if (Config::getI("proc_selected") > 0 or is_following_detailed) {
 						atomic_wait(Runner::active);

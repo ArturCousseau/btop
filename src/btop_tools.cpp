@@ -37,6 +37,7 @@ tab-size = 4
 #include "btop_shared.hpp"
 #include "btop_tools.hpp"
 #include "btop_config.hpp"
+#include "btop_fork.hpp"
 
 using std::cout;
 using std::floor;
@@ -144,7 +145,7 @@ namespace Term {
 			height += Gpu::gpu_b_height_offsets[i] + 4;
 	#endif
 
-		return { width, height };
+		return { width, Fork::min_height(boxes, height) };
 	}
 
 	bool init() {

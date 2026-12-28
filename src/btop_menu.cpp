@@ -19,6 +19,7 @@ tab-size = 4
 #include "btop_menu.hpp"
 
 #include "btop_config.hpp"
+#include "btop_fork.hpp"
 #include "btop_draw.hpp"
 #include "btop_log.hpp"
 #include "btop_shared.hpp"
@@ -208,6 +209,7 @@ namespace Menu {
 		{"c", "Toggle per-core cpu usage of processes."},
 		{"r", "Reverse sorting order in processes box."},
 		{"e", "Toggle processes tree view."},
+		{"v", "Toggle grouped view of processes."},
 		{"E", "Collapse/expand all processes in tree view."},
 		{"%", "Toggles memory display mode in processes box."},
 		{"Selected +, -", "Expand/collapse the selected process in tree view."},
@@ -415,6 +417,30 @@ namespace Menu {
 				"",
 				"Show cpu box at bottom of screen instead",
 				"of top."},
+			{"clean_ui",
+				"Simplified boxes.",
+				"",
+				"Simplified cpu box and less buttons in the",
+				"proc box.",
+				"",
+				"All keys still work.",
+				"",
+				"True or False."},
+			{"cpu_show_graph",
+				"Show the original cpu box.",
+				"",
+				"Includes the cpu usage graph, has priority",
+				"over \"clean_ui\".",
+				"",
+				"True or False."},
+			{"mem_beside_cpu",
+				"Mem box beside cpu box.",
+				"",
+				"Show mem box to the right of the cpu box,",
+				"with the other boxes below using the full",
+				"width.",
+				"",
+				"True or False."},
 			{"graph_symbol_cpu",
 				"Graph symbol to use for graphs in cpu box.",
 				"",
@@ -851,6 +877,14 @@ namespace Menu {
 				"Set true to show processes grouped by",
 				"parents with lines drawn between parent",
 				"and child process."},
+			{"proc_grouped",
+				"Merge processes with the same name.",
+				"",
+				"Only shows name, cpu and memory usage.",
+				"",
+				"Overrides the tree view.",
+				"",
+				"True or False."},
 			{"proc_aggregate",
 				"Aggregate child's resources in parent.",
 				"",
@@ -1544,7 +1578,7 @@ static int optionsMenu(const string& key) {
 				}
 			}
 			else if (selPred.test(isBrowsable)) {
-				auto& optList = optionsList.at(option).get();
+				auto& optList = option == "proc_sorting" ? Fork::sort_options() : optionsList.at(option).get();
 				int i = -1;
 				if (option == "color_theme") {
 					const auto current_theme = Config::getS(option);
@@ -1677,7 +1711,7 @@ static int optionsMenu(const string& key) {
 
 				string idx_str;
 				if (c-1 == selected and selPred.test(isBrowsable)) {
-					const auto& optList = optionsList.at(option).get();
+					const auto& optList = option == "proc_sorting" ? Fork::sort_options() : optionsList.at(option).get();
 					int idx = 0;
 					if (option == "color_theme") {
 						const auto current_theme = Config::getS(option);

@@ -1,3 +1,13 @@
+# btop fork
+
+Personal fork of [aristocratos/btop](https://github.com/aristocratos/btop) with a cleaner default look: cpu and mem side by side, processes grouped by application at full width, and net and gpu hidden until you press `3` or `5`. It is structured to be easy to update from the original.
+
+See [FORK.md](FORK.md) for all differences, options and how to update from upstream. To use the fork, [compile it from source](#compilation-linux), packages install the original btop.
+
+Everything below is the original README.
+
+---
+
 # ![btop++](Img/logo.png)
 
 <a href="https://repology.org/project/btop/versions">

@@ -129,6 +129,8 @@ namespace Config {
 
 		{"proc_tree",			"#* Show processes as a tree."},
 
+		{"proc_grouped",		"#* Merge processes with the same name and only show name, cpu and memory usage. Overrides proc_tree."},
+
 		{"proc_colors", 		"#* Use the cpu graph colors in the process list."},
 
 		{"proc_gradient", 		"#* Use a darkening gradient in the process list."},
@@ -167,6 +169,12 @@ namespace Config {
 		{"cpu_single_graph", 	"#* Set to True to completely disable the lower CPU graph."},
 
 		{"cpu_bottom",			"#* Show cpu box at bottom of screen instead of top."},
+
+		{"clean_ui",			"#* Simplified cpu box and less buttons in the proc box. All keys still work."},
+
+		{"cpu_show_graph",		"#* Show the original cpu box with the usage graph, even if clean_ui is True."},
+
+		{"mem_beside_cpu",		"#* Show mem box to the right of the cpu box, with the other boxes below using the full width."},
 
 		{"show_uptime", 		"#* Shows the system uptime in the CPU box."},
 
@@ -275,7 +283,7 @@ namespace Config {
 
 	std::unordered_map<std::string_view, string> strings = {
 		{"color_theme", "Default"},
-		{"shown_boxes", "cpu mem net proc"},
+		{"shown_boxes", "cpu mem proc"},
 		{"graph_symbol", "braille"},
 		{"disable_presets", "Off"},
 		{"presets", "cpu:1:default,proc:0:default cpu:0:default,mem:0:default,net:0:default cpu:0:block,net:0:tty"},
@@ -324,6 +332,7 @@ namespace Config {
 		{"rounded_corners", true},
 		{"proc_reversed", false},
 		{"proc_tree", false},
+		{"proc_grouped", true},
 		{"proc_colors", true},
 		{"proc_gradient", true},
 		{"proc_per_core", false},
@@ -335,6 +344,9 @@ namespace Config {
 		{"cpu_invert_lower", true},
 		{"cpu_single_graph", false},
 		{"cpu_bottom", false},
+		{"clean_ui", true},
+		{"cpu_show_graph", false},
+		{"mem_beside_cpu", true},
 		{"show_uptime", true},
 		{"show_cpu_watts", true},
 		{"check_temp", true},
@@ -346,7 +358,7 @@ namespace Config {
 		{"zfs_arc_cached", true},
 		{"show_swap", true},
 		{"swap_disk", true},
-		{"show_disks", true},
+		{"show_disks", false},
 		{"only_physical", true},
 		{"use_fstab", true},
 		{"zfs_hide_datasets", false},
@@ -474,7 +486,7 @@ namespace Config {
 	vector<string> available_batteries = {"Auto"};
 
 	vector<string> current_boxes;
-	vector<string> preset_list = {"cpu:0:default,mem:0:default,net:0:default,proc:0:default"};
+	vector<string> preset_list = {"cpu:0:default,mem:0:default,proc:0:default"};
 	std::optional<int> current_preset;
 
 	bool presetsValid(const string& presets) {

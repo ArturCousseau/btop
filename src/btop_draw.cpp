@@ -29,6 +29,7 @@ tab-size = 4
 #include <fmt/format.h>
 
 #include "btop_config.hpp"
+#include "btop_fork.hpp"
 #include "btop_draw.hpp"
 #include "btop_input.hpp"
 #include "btop_log.hpp"
@@ -343,6 +344,11 @@ namespace Draw {
 			{"/uptime", ""}
 		};
 
+		if (not Fork::clock_fits()) {
+			Global::clock.clear();
+			return false;
+		}
+
 		static time_t c_time{};
 		static size_t clock_len{};
 		static string clock_str;
@@ -379,7 +385,7 @@ namespace Draw {
 
 		}
 
-		clock_str = uresize(clock_str, std::max(10, width - 66 - (Term::width >= 100 and Config::getB("show_battery") and Cpu::has_battery ? 22 : 0)));
+		clock_str = uresize(clock_str, std::max(10, width - 66 - (width >= 100 and Config::getB("show_battery") and Cpu::has_battery ? 22 : 0)));
 		out.clear();
 
 		if (clock_str.size() != clock_len) {
@@ -574,6 +580,11 @@ namespace Cpu {
 	) {
 		if (Runner::stopping) return "";
 		if (force_redraw) redraw = true;
+	#ifdef GPU_SUPPORT
+		if (Fork::clean_cpu()) return Fork::draw_cpu(cpu, gpus, data_same);
+	#else
+		if (Fork::clean_cpu()) return Fork::draw_cpu(cpu, data_same);
+	#endif
 		bool show_temps = (Config::getB("check_temp") and got_sensors);
 		bool show_watts = (Config::getB("show_cpu_watts") and supports_watts);
 		auto single_graph = Config::getB("cpu_single_graph");
@@ -583,7 +594,7 @@ namespace Cpu {
 		const auto& show_gpu_info = Config::getS("show_gpu_info");
 		const bool gpu_always = show_gpu_info == "On";
 		const bool gpu_auto = show_gpu_info == "Auto";
-		const bool show_gpu = (gpus.size() > 0 and (gpu_always or (gpu_auto and Gpu::shown < Gpu::count)));
+		const bool show_gpu = (gpus.size() > 0 and (gpu_always or (gpu_auto and Gpu::shown < Gpu::count)) and Fork::gpu_info_fits());
 #endif // GPU_SUPPORT
 		auto graph_up_field = Config::getS("cpu_graph_upper");
 		if (graph_up_field == "Auto" or not v_contains(Cpu::available_fields, graph_up_field))
@@ -620,7 +631,7 @@ namespace Cpu {
 			graph_low_height = height - 2 - graph_up_height - mid_line;
 			const int button_y = cpu_bottom ? y + height - 1 : y;
 			const bool is_proc_focused = (Config::getB("follow_process") and Config::getI("followed_pid") == Config::getI("detailed_pid")) or Config::getI("proc_selected") > 0;
-			const bool is_proc_focused_and_in_tree = is_proc_focused and Config::getB("proc_tree");
+			const bool is_proc_focused_and_in_tree = is_proc_focused and Fork::tree_view();
 			out += box;
 
 			//? Buttons on title
@@ -763,7 +774,7 @@ namespace Cpu {
 		}
 
 		//? Draw battery if enabled and present
-		if (Config::getB("show_battery") and has_battery) {
+		if (Config::getB("show_battery") and has_battery and Fork::battery_fits()) {
 			static int old_percent{};   // defaults to = 0
 			static long old_seconds{};  // defaults to = 0
 			static float old_watts{};	// defaults to = 0
@@ -787,8 +798,8 @@ namespace Cpu {
 				const string str_percent = to_string(percent) + '%';
 				const string str_watts = (watts != -1 and Config::getB("show_battery_watts") ? fmt::format("{:.2f}", watts) + 'W' : "");
 				const auto& bat_symbol = bat_symbols.at((bat_symbols.contains(status) ? status : "unknown"));
-				const int current_len = (Term::width >= 100 ? 11 : 0) + str_time.size() + str_percent.size() + str_watts.size() + to_string(Config::getI("update_ms")).size();
-				const int current_pos = Term::width - current_len - 17;
+				const int current_len = (width >= 100 ? 11 : 0) + str_time.size() + str_percent.size() + str_watts.size() + to_string(Config::getI("update_ms")).size();
+				const int current_pos = width - current_len - 17;
 
 				if ((bat_pos != current_pos or bat_len != current_len) and bat_pos > 0 and not redraw)
 					out += Mv::to(y, bat_pos) + Fx::ub + Theme::c("cpu_box") + Symbols::h_line * (bat_len + 4);
@@ -796,12 +807,12 @@ namespace Cpu {
 				bat_len = current_len;
 
 				out += Mv::to(y, bat_pos) + title_left + Theme::c("title") + Fx::b + "BAT" + bat_symbol + ' ' + str_percent
-					+ (Term::width >= 100 ? Fx::ub + ' ' + bat_meter(percent) + Fx::b : "")
+					+ (width >= 100 ? Fx::ub + ' ' + bat_meter(percent) + Fx::b : "")
 					+ (not str_time.empty() ? ' ' + Theme::c("title") + str_time : "") + (not str_watts.empty() ? " " + Theme::c("title") + Fx::b + str_watts : "") + Fx::ub + title_right;
 			}
 		}
 		else if (bat_pos > 0) {
-			out += Mv::to(y, bat_pos) + Fx::ub + Theme::c("cpu_box") + Symbols::h_line * (bat_len + 4);
+			if (not redraw) out += Mv::to(y, bat_pos) + Fx::ub + Theme::c("cpu_box") + Symbols::h_line * (bat_len + 4);
 			bat_pos = bat_len = 0;
 		}
 
@@ -1049,6 +1060,7 @@ namespace Gpu {
 
     string draw(const gpu_info& gpu, unsigned long index, bool force_redraw, bool data_same) {
 		if (Runner::stopping) return "";
+		if (Fork::clean_gpu(index)) return Fork::draw_gpu(gpu, index, force_redraw, data_same);
 
 		auto& b_x = b_x_vec[index];
 		auto& b_y = b_y_vec[index];
@@ -1499,6 +1511,7 @@ namespace Net {
 	string draw(const net_info& net, bool force_redraw, bool data_same) {
 		if (Runner::stopping) return "";
 		if (force_redraw) redraw = true;
+		if (Fork::clean_net()) return Fork::draw_net(net, data_same);
 		auto net_sync = Config::getB("net_sync");
 		auto net_auto = Config::getB("net_auto");
 		auto tty_mode = Config::getB("tty_mode");
@@ -1706,7 +1719,7 @@ namespace Proc {
 
 	string draw(const vector<proc_info>& plist, bool force_redraw, bool data_same) {
 		if (Runner::stopping) return "";
-		auto proc_tree = Config::getB("proc_tree");
+		auto proc_tree = Fork::tree_view();
 		bool show_detailed = (Config::getB("show_detailed") and cmp_equal(Proc::detailed.last_pid, Config::getI("detailed_pid")));
 		bool proc_gradient = (Config::getB("proc_gradient") and not Config::getB("lowcolor") and Theme::gradients.contains("proc"));
 		auto proc_colors = Config::getB("proc_colors");
@@ -1913,29 +1926,29 @@ namespace Proc {
 			}
 
 			//? pause, per-core, reverse, tree and sorting
-			const auto& sorting = Config::getS("proc_sorting");
+			const auto& sorting = Fork::sorting();
 			const int sort_len = sorting.size();
 			const int sort_pos = x + width - sort_len - 8;
 
-			if (width > 60 + sort_len) {
+			if (width > 60 + sort_len and Fork::show_button("u", pause_proc_list)) {
 			    fmt::format_to(std::back_inserter(out), "{}{}{}{}{}{}{}{}{}{}{}",
 					Mv::to(y, sort_pos - 32), title_left, pause_proc_list ? Fx::b : "",
 					Theme::c("title"), "pa", Theme::c("hi_fg"), 'u', Theme::c("title"), "se",
 			    	Fx::ub, title_right);
 			    Input::mouse_mappings["u"] = {y, sort_pos - 31, 1, 5};
 			}
-			if (width > 55 + sort_len) {
+			if (width > 55 + sort_len and Fork::show_button("c", Config::getB("proc_per_core"))) {
 				out += Mv::to(y, sort_pos - 25) + title_left + (Config::getB("proc_per_core") ? Fx::b : "") + Theme::c("title")
 					+ "per-" + Theme::c("hi_fg") + 'c' + Theme::c("title") + "ore" + Fx::ub + title_right;
 				Input::mouse_mappings["c"] = {y, sort_pos - 24, 1, 8};
 			}
-			if (width > 45 + sort_len) {
+			if (width > 45 + sort_len and Fork::show_button("r", Config::getB("proc_reversed"))) {
 				out += Mv::to(y, sort_pos - 15) + title_left + (Config::getB("proc_reversed") ? Fx::b : "") + Theme::c("hi_fg")
 					+ 'r' + Theme::c("title") + "everse" + Fx::ub + title_right;
 				Input::mouse_mappings["r"] = {y, sort_pos - 14, 1, 7};
 			}
-			if (width > 35 + sort_len) {
-				out += Mv::to(y, sort_pos - 6) + title_left + (Config::getB("proc_tree") ? Fx::b : "") + Theme::c("title") + "tre"
+			if (width > 35 + sort_len and Fork::show_button("e", proc_tree)) {
+				out += Mv::to(y, sort_pos - 6) + title_left + (Fork::tree_view() ? Fx::b : "") + Theme::c("title") + "tre"
 					+ Theme::c("hi_fg") + 'e' + Fx::ub + title_right;
 				Input::mouse_mappings["e"] = {y, sort_pos - 5, 1, 4};
 			}
@@ -1965,6 +1978,7 @@ namespace Proc {
 				if (selected > 0) Input::mouse_mappings[vim_keys ? "K" : "k"] = {y + height - 1, mouse_x, 1, 4};
 				mouse_x += 6;
 			}
+			if (not Fork::clean_ui()) {
 			out += title_left_down + Fx::b + hi_color + 's' + t_color + "ignals" + Fx::ub + title_right_down;
 			if (selected > 0) Input::mouse_mappings["s"] = {y + height - 1, mouse_x, 1, 7};
 		    mouse_x += 9;
@@ -1977,6 +1991,7 @@ namespace Proc {
 			    	hi_color, 'F', t_color, "ollow",
 			    	Fx::ub, title_right_down);
 			    if (selected > 0) Input::mouse_mappings["F"] = {y + height - 1, mouse_x, 1, 6};
+			}
 			}
 
 			//? Labels for fields in list
@@ -1993,6 +2008,8 @@ namespace Proc {
 					+ ljust("User:", user_size) + ' '
 					+ rjust((mem_bytes ? "MemB" : "Mem%"), 5) + ' '
 					+ rjust("Cpu%", (show_graphs ? 10 : 5)) + Fx::ub;
+
+			if (Fork::grouped_view()) out += Mv::to(y+1, x+1) + Fx::b + Fork::proc_header(width - 2) + Fx::ub;
 		}
 		//* End of redraw block
 
@@ -2103,6 +2120,12 @@ namespace Proc {
 				if (proc_gradient) {
 					g_color = Theme::g("proc").at(clamp(calc * 100 / select_max, 0, 100));
 				}
+			}
+
+			if (Fork::grouped_view()) {
+				out += Mv::to(y+2+lc, x+1) + Fork::proc_row(p, width - 2, c_color, c_color, m_color, end);
+				if (lc++ > height - 5 or (lc > height - 5 and proc_banner_shown)) break;
+				continue;
 			}
 
 			const auto san_cmd = replace_ascii_control(p.cmd);
@@ -2312,6 +2335,7 @@ namespace Draw {
 				Config::getS("show_gpu_info") == "On" ? Gpu::count
 				: Config::getS("show_gpu_info") == "Auto" ? Gpu::count - Gpu::shown
 				: 0;
+			if (not Fork::gpu_info_fits()) gpus_extra_height = 0;
 		#endif
             const bool show_temp = (Config::getB("check_temp") and got_sensors);
 			width = round((double)Term::width * width_p / 100);
@@ -2327,6 +2351,7 @@ namespace Draw {
 		#endif
 			x = 1;
 			y = cpu_bottom ? Term::height - height + 1 : 1;
+			Fork::place_cpu();
 
 		#ifdef GPU_SUPPORT
 			b_columns = max(2, (int)ceil((double)(Shared::coreCount + 1) / (height - gpus_extra_height - 5)));
@@ -2374,6 +2399,7 @@ namespace Draw {
 					b_width - (Config::getB("show_cpu_freq") and hasCpuHz ? (freq_range ? 24 : 14) : 5)
 			);
 			box += createBox(b_x, b_y, b_width, b_height, "", false, cpu_title);
+			if (Fork::clean_cpu()) box = Fork::cpu_box();
 		}
 
 	#ifdef GPU_SUPPORT
@@ -2424,6 +2450,7 @@ namespace Draw {
 				box[i] += createBox(b_x_vec[i], b_y_vec[i], b_width, b_height_vec[i], "", false, name.substr(0, b_width-5));
 				b_height_vec[i] = height - 2;
 			}
+			Fork::place_gpus();
 		}
 	#endif
 
@@ -2451,6 +2478,8 @@ namespace Draw {
 			else
 				y = cpu_bottom ? 1 : Cpu::height + 1;
 		#endif
+
+			Fork::place_mem();
 
 			if (show_disks) {
 				mem_width = ceil((double)(width - 3) / 2);
@@ -2514,6 +2543,8 @@ namespace Draw {
 			else
 				y = Term::height - height + 1 - (cpu_bottom ? Cpu::height : 0);
 
+			Fork::place_net();
+
 			b_width = (width > 45) ? 27 : 19;
 			b_height = (height > 10) ? 9 : height - 2;
 			b_x = x + width - b_width - 1;
@@ -2544,6 +2575,7 @@ namespace Draw {
 		#else
 			y = (cpu_bottom and Cpu::shown) ? 1 : Cpu::height + 1;
 		#endif
+			Fork::place_proc();
 			select_max = height - 3;
 			box = createBox(x, y, width, height, Theme::c("proc_box"), true, "proc", "", 4);
 		}

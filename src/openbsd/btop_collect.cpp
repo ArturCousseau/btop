@@ -67,6 +67,7 @@ tab-size = 4
 #include <fmt/format.h>
 
 #include "../btop_config.hpp"
+#include "../btop_fork.hpp"
 #include "../btop_log.hpp"
 #include "../btop_shared.hpp"
 #include "../btop_tools.hpp"
@@ -941,6 +942,7 @@ namespace Net {
 					return cmp_greater(net.at(a).stat["download"].total + net.at(a).stat["upload"].total,
 									   net.at(b).stat["download"].total + net.at(b).stat["upload"].total);
 				});
+				Fork::drop_loopback(sorted_interfaces);
 				selected_iface.clear();
 				//? Try to set to a connected interface
 				for (const auto &iface : sorted_interfaces) {
@@ -1066,7 +1068,7 @@ namespace Proc {
 		auto reverse = Config::getB("proc_reversed");
 		const auto &filter = Config::getS("proc_filter");
 		auto per_core = Config::getB("proc_per_core");
-		auto tree = Config::getB("proc_tree");
+		auto tree = Fork::tree_view();
 		auto show_detailed = Config::getB("show_detailed");
 		const auto pause_proc_list = Config::getB("pause_proc_list");
 		const size_t detailed_pid = Config::getI("detailed_pid");
