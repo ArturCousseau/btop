@@ -361,6 +361,9 @@ namespace Input {
 				else if (is_in(key, "u")) {
 					Config::flip("pause_proc_list");
 				}
+				else if (Fork::blocked_by_other(key)) {
+					return;
+				}
 				else if (is_in(key, "F")) {
 					if (Config::getI("proc_selected") != 0 and Config::getI("followed_pid") != Config::getI("selected_pid")) {
 						Config::set("follow_process", true);

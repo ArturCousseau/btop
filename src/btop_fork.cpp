@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <tuple>
 #include <unordered_map>
 #include <unordered_set>
@@ -851,6 +852,40 @@ namespace Fork {
 	#endif
 	}
 
+	//? Not a valid pid on any platform, so nothing can happen to a real process if it would be used as one
+	constexpr int other_pid = std::numeric_limits<int>::max();
+
+	//* Row with the cpu usage missing in <groups>: kernel threads and processes that exited since the last update
+	static void add_other(vector<Proc::proc_info>& groups) {
+		//? The total isn't updated without the cpu box
+		if (not Cpu::shown) return;
+		const auto& total = Cpu::collect(true).cpu_percent.at("total");
+		if (total.empty()) return;
+
+		const double cores = max(1l, (long)Shared::coreCount);
+		const double scale = Config::getB("proc_per_core") ? cores : 1.0;
+		double listed = 0;
+		for (const auto& p : groups) listed += p.cpu_p / scale;
+		//? The total is a whole number, ignore differences that can be caused by rounding
+		double missing = total.back() - listed;
+		if (missing < 1.0) missing = 0.0;
+
+		Proc::proc_info other;
+		other.pid = other_pid;
+		other.name = "Other";
+		other.cpu_p = missing * scale;
+		other.cpu_c = missing * cores / 100.0;
+		groups.push_back(std::move(other));
+	}
+
+	bool blocked_by_other(const std::string_view key) {
+		if (not grouped_view() or not is_in(key, "enter", "info_enter", "F", "t", "s", "N", Config::getB("vim_keys") ? "K" : "k")) return false;
+		//? The selected pid is set while drawing, make sure it's the current one if the selection was just moved
+		atomic_wait(Runner::active);
+		Config::unlock();
+		return Config::getI("proc_selected") > 0 and Config::getI("selected_pid") == other_pid;
+	}
+
 	void group_processes(vector<Proc::proc_info>& plist) {
 		if (not grouped_view()) return;
 
@@ -877,7 +912,8 @@ namespace Fork {
 		for (size_t i = 0; i < plist.size(); i++) {
 			auto& p = plist.at(i);
 			auto& name = names.at(i);
-			if (is_kernel_thread(p) or not matches.contains(name)) continue;
+			//? Processes that exited while being read have no name
+			if (is_kernel_thread(p) or name.empty() or not matches.contains(name)) continue;
 			p.filtered = false;
 			const auto [it, is_new] = index.try_emplace(name, groups.size());
 			if (is_new) {
@@ -903,6 +939,8 @@ namespace Fork {
 			group.mem = mem;
 			group.threads = threads;
 		}
+
+		if (filter.empty()) add_other(groups);
 
 		const auto& sorting = Fork::sorting();
 		const auto reversed = Config::getB("proc_reversed");

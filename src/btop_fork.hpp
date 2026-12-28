@@ -94,6 +94,9 @@ namespace Fork {
 	//* Merge processes belonging to the same app and drop kernel threads, no-op if not in grouped view
 	void group_processes(std::vector<Proc::proc_info>& plist);
 
+	//* True if <key> acts on a process while the "Other" row is selected, which isn't one
+	bool blocked_by_other(std::string_view key);
+
 	//* Column titles, <width> is the width inside of the proc box
 	std::string proc_header(int width);
 

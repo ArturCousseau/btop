@@ -39,6 +39,7 @@ curl -fsSL https://raw.githubusercontent.com/ArturCousseau/btop/main/install.sh 
 
 - Application names come from `.desktop` files on Linux and the `.app` bundle on macOS. Exceptions are in `find_app_name()`.
 - Kernel threads are hidden, they are still listed in the other views.
+- `Other` is the cpu usage that no listed process accounts for: kernel threads and processes that started and exited between two updates, for example during a build. Hidden while filtering or without the cpu box.
 - Can only be sorted by name, memory and cpu (`cpu direct` or `cpu lazy`).
 - Signals, nice, follow and details only affect the oldest process of the group, not the whole group.
 - Memory is the sum of RSS, so shared pages are counted more than once.
