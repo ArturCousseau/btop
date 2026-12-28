@@ -43,11 +43,16 @@ main() {
 	rm -f "$prefix/bin/btop"
 	cp "$tmp/files/bin/btop" "$prefix/bin/btop"
 	cp -R "$tmp/files/share/." "$prefix/share/"
+	#? Launchers often don't have $prefix/bin in PATH and would open another btop
+	desktop=share/applications/btop.desktop
+	sed "s|^Exec=.*|Exec=\"$prefix/bin/btop\"|" "$tmp/files/$desktop" > "$prefix/$desktop"
 	echo "Installed to $prefix/bin/btop"
 
 	current=$(command -v btop || true)
 	if [ "$current" != "$prefix/bin/btop" ]; then
 		echo "Note: 'btop' runs ${current:-nothing}, put $prefix/bin first in PATH to use this version"
+	else
+		echo "Terminals that are already open may still run another btop, open a new one or run 'hash -r'"
 	fi
 }
 
