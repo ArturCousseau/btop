@@ -1,0 +1,102 @@
+# Fork only: builds the archives used by install.sh.
+# Publishes a release for tags like v1.4.8-fork.1, a manual run only builds.
+name: Release
+
+permissions: {}
+
+on:
+  push:
+    tags:
+      - 'v*-fork.*'
+  workflow_dispatch: {}
+
+env:
+  STRIP: "true"
+  VERBOSE: "true"
+
+jobs:
+  linux:
+    name: Linux x86_64
+    runs-on: ubuntu-latest
+    #? glibc 2.36, the binary needs that version or newer. Not fully static since the libraries for
+    #? Nvidia and AMD GPUs are loaded at runtime
+    container: gcc:14-bookworm
+    env:
+      LDFLAGS: -static-libgcc -static-libstdc++
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build
+        run: make
+
+      - name: Create archive
+        run: |
+          make install DESTDIR="$PWD/stage" PREFIX=
+          tar -C stage -czf btop-linux-x86_64.tar.gz .
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: btop-linux-x86_64
+          path: btop-linux-x86_64.tar.gz
+          if-no-files-found: error
+
+  macos:
+    name: macOS arm64
+    runs-on: macos-26
+    env:
+      STATIC: "true"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install gcc
+        run: |
+          brew update --quiet
+          brew install --force --overwrite --quiet gcc@16
+
+      - name: Build
+        run: |
+          export CXX="$(brew --prefix gcc@16)/bin/g++-16"
+          make
+
+      - name: Check
+        run: |
+          otool -L bin/btop
+          otool -l bin/btop | grep -A3 LC_BUILD_VERSION
+          bin/btop --version
+
+      - name: Create archive
+        run: |
+          make install DESTDIR="$PWD/stage" PREFIX=
+          tar -C stage -czf btop-macos-arm64.tar.gz .
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: btop-macos-arm64
+          path: btop-macos-arm64.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: Publish release
+    runs-on: ubuntu-latest
+    needs: [linux, macos]
+    if: github.ref_type == 'tag'
+    permissions:
+      actions: read # Required to download the archives
+      contents: write # Required to create the release
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Create release
+        run: |
+          gh run download "$GITHUB_RUN_ID" --dir archives
+          mv archives/*/*.tar.gz .
+          sha256sum ./*.tar.gz | sed 's|\./||' > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest --title "$GITHUB_REF_NAME" \
+            --notes "Install or update with \`install.sh\`, see FORK.md." ./*.tar.gz SHA256SUMS

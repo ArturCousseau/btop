@@ -2,6 +2,16 @@
 
 Fork of [aristocratos/btop](https://github.com/aristocratos/btop) with a different default layout, simplified boxes and a process list grouped by application.
 
+## Install
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/ArturCousseau/btop/main/install.sh | sh
+```
+
+- Installs the latest release to `~/.local`, without root. Run it again to update. For another location use `| PREFIX=/some/path sh`.
+- Linux needs glibc 2.36 or newer (Debian 12, Ubuntu 24.04).
+- Other systems have to compile it: `make && sudo make install`.
+
 ## Differences
 
 | Option in `btop.conf` | Default | Effect |
@@ -46,3 +56,12 @@ make
 ```
 
 If a new collector reads `Config::getB("proc_tree")`, replace it with `Fork::tree_view()`.
+
+## New release
+
+Push a tag with the btop version and a counter for the fork. `.github/workflows/release.yml` builds the archives and publishes the release.
+
+```sh
+git tag v1.4.8-fork.1
+git push origin v1.4.8-fork.1
+```
